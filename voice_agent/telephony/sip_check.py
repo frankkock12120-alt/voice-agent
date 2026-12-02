@@ -17,6 +17,8 @@ import socket
 import sys
 import uuid
 
+import dns.resolver
+
 from .. import config  # noqa: F401  (lädt die .env)
 
 REGISTRAR = os.getenv("SIP_REGISTRAR", "tel.t-online.de")
@@ -31,10 +33,22 @@ def _md5(s: str) -> str:
     return hashlib.md5(s.encode()).hexdigest()
 
 
-def _local_ip() -> str:
+def resolve_server() -> tuple[str, int]:
+    """Findet den SIP-Server. Die Telekom veröffentlicht ihn nur als SRV-Eintrag."""
+    try:
+        records = sorted(dns.resolver.resolve(f"_sip._udp.{REGISTRAR}", "SRV"),
+                         key=lambda r: (r.priority, -r.weight))
+        if records:
+            return str(records[0].target).rstrip("."), records[0].port
+    except Exception:
+        pass
+    return REGISTRAR, PORT
+
+
+def _local_ip(host: str, port: int) -> str:
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     try:
-        s.connect((REGISTRAR, PORT))
+        s.connect((host, port))
         return s.getsockname()[0]
     finally:
         s.close()
@@ -60,7 +74,8 @@ class Registrar:
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.sock.settimeout(TIMEOUT)
         self.sock.bind(("0.0.0.0", 0))
-        self.ip = _local_ip()
+        self.server = resolve_server()
+        self.ip = _local_ip(*self.server)
         self.port = self.sock.getsockname()[1]
         self.call_id = f"{uuid.uuid4().hex}@{self.ip}"
         self.tag = uuid.uuid4().hex[:10]
@@ -86,7 +101,7 @@ class Registrar:
         if auth:
             lines.append(auth)
         lines += ["Content-Length: 0", "", ""]
-        self.sock.sendto("\r\n".join(lines).encode(), (REGISTRAR, PORT))
+        self.sock.sendto("\r\n".join(lines).encode(), self.server)
         while True:
             data, _ = self.sock.recvfrom(65535)
             resp = data.decode(errors="replace")
@@ -127,7 +142,7 @@ class Registrar:
 
 
 HINTS = {
-    401: "Anmeldung abgelehnt: Benutzername, Anmeldename oder Passwort stimmen nicht.",
+    401: "Anmeldung abgelehnt: SIP_AUTH_USER muss deine Telekom-E-Mail-Adresse sein, SIP_PASSWORD deren Passwort.",
     403: "Verboten: Daten falsch, oder die Anmeldung kommt nicht aus deinem eigenen Telekom-Anschluss.",
     404: "Nummer unbekannt: Schreibweise von SIP_USER prüfen (z. B. +4930123456 statt 030123456).",
 }
@@ -137,8 +152,14 @@ def main() -> int:
     if not (USER and PASSWORD):
         print("Bitte SIP_USER und SIP_PASSWORD in der .env eintragen.")
         return 2
-    reg = Registrar()
-    print(f"Melde {USER} bei {REGISTRAR}:{PORT} an (von {reg.ip}:{reg.port}) …")
+    try:
+        reg = Registrar()
+    except socket.gaierror:
+        print(f"Der Server {REGISTRAR} wurde nicht gefunden. Läuft der Mac über deinen Telekom-Anschluss "
+              "(WLAN/LAN am Speedport, kein VPN)?")
+        return 1
+    host, port = reg.server
+    print(f"Melde {USER} bei {REGISTRAR} an (Server {host}:{port}, von {reg.ip}:{reg.port}) …")
     try:
         code, reason, resp = reg.register(expires=60)
     except socket.timeout:

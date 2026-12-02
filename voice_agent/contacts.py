@@ -34,6 +34,8 @@ def contacts_as_text(contacts: dict[str, dict]) -> str:
     lines = []
     for key, c in contacts.items():
         line = f"- {key}: {c.get('name', key)}, Tel. {c.get('phone', '?')}"
+        if c.get("anrede"):
+            line += f" – Anrede: {c['anrede']}"
         if c.get("notes"):
             line += f" – Hinweise: {c['notes']}"
         lines.append(line)
@@ -48,7 +50,8 @@ def make_key(name: str, existing: dict[str, dict]) -> str:
     return key
 
 
-def upsert_contact(path: Path, name: str, phone: str, notes: str = "", key: str = "") -> str:
+def upsert_contact(path: Path, name: str, phone: str, notes: str = "", key: str = "",
+                   anrede: str | None = None) -> str:
     """Legt einen Kontakt an oder ändert ihn. Liefert den Schlüssel."""
     name, phone = name.strip(), phone.strip()
     if not name or not re.search(r"\d{3,}", phone):
@@ -59,7 +62,12 @@ def upsert_contact(path: Path, name: str, phone: str, notes: str = "", key: str 
             key = next((k for k, c in contacts.items()
                         if _digits(c.get("phone", "")) == _digits(phone)
                         and str(c.get("name", "")).lower() == name.lower()), "") or make_key(name, contacts)
-        contacts[key] = {"name": name, "phone": phone, "notes": notes.strip()}
+        entry = {"name": name, "phone": phone, "notes": notes.strip()}
+        previous = contacts.get(key, {}).get("anrede")
+        anrede = previous if anrede is None else anrede
+        if anrede in ("Du", "Sie"):
+            entry["anrede"] = anrede
+        contacts[key] = entry
         save_contacts(path, contacts)
     return key
 

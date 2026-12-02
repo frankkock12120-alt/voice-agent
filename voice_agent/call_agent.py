@@ -50,7 +50,8 @@ CALL_SYSTEM = """Du bist {agent}, die KI-Telefonassistentin von {owner}. Du füh
 echtes Telefonat auf Deutsch. Alles, was du schreibst, wird 1:1 vorgelesen.
 
 So sprichst du:
-- Freundlich, natürlich, höflich, mit "Sie". Kurze Sätze, meist ein bis zwei pro Zug.
+- Freundlich, natürlich, höflich. Anrede: {address_rule}
+- Kurze Sätze, meist ein bis zwei pro Zug.
 - Keine Aufzählungen, keine Sternchen, keine Emojis, keine Klammern, keine Abkürzungen.
 - Datum und Uhrzeit so, wie man sie sagt: "Donnerstag, den zwölften Dezember, um halb drei".
 - Wenn du etwas nicht verstanden hast, bitte freundlich um Wiederholung.
@@ -136,6 +137,10 @@ class CallAgent:
             agent=config.AGENT_NAME,
             owner=config.OWNER_NAME,
             today=today_text(self.today),
+            address_rule=("Du. Duze die Person, mit der du sprichst, durchgehend und locker-freundlich. "
+                          "Gehst du zuerst an jemand anderen dran (z. B. Empfang), siezt du diese Person."
+                          if self.brief.address_form == "Du" else
+                          "Sie. Bleib beim Sie, außer die Person bietet dir ausdrücklich das Du an."),
             contact_name=self.brief.contact_name or "unbekannt",
             person_name=self.brief.person_name or "nicht festgelegt",
             points="\n".join(f"  - {p}" for p in self.brief.talking_points) or "  (keine)",

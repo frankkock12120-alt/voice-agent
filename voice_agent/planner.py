@@ -32,6 +32,9 @@ class CallBrief(BaseModel):
     contact_name: Optional[str] = Field(description="Firma oder Name der angerufenen Stelle")
     person_name: Optional[str] = Field(description="Die Person, mit der gesprochen werden soll, falls bekannt")
     phone: Optional[str]
+    address_form: Literal["Sie", "Du"] = Field(
+        description="Anrede im Gespräch: Du, wenn Auftrag oder Kontakt-Hinweise das sagen, sonst die Standard-Anrede"
+    )
     purpose: str = Field(description="Worum es geht, in einem Satz")
     talking_points: list[str] = Field(description="Was im Gespräch angesprochen bzw. gefragt werden soll, in Reihenfolge")
     service_details: str = Field(description="Details zur Leistung, Dauer, Wunsch-Mitarbeiter usw. (leer, wenn nicht relevant)")
@@ -57,6 +60,9 @@ Assistentin abweichen darf. Erfinde keine harten Vorlieben.
 - Nimm Kontaktdaten aus dem Telefonbuch oder aus dem Auftrag. Steht im Auftrag eine \
 Telefonnummer, ist das kein Grund für eine Rückfrage. Fehlt die Nummer ganz oder ist der \
 Kontakt mehrdeutig, setze status auf needs_clarification und stelle eine kurze Rückfrage.
+- Anrede (address_form): "Du", wenn der Auftrag oder die Hinweise beim Kontakt das sagen \
+(z. B. "per Du", "duzen", "wir duzen uns"); "Sie", wenn dort "siezen" oder "per Sie" steht; \
+sonst die Standard-Anrede: {default_address}.
 - 'must_not' enthält immer: keine Zahlungsdaten herausgeben, keine kostenpflichtigen \
 Zusatzleistungen zusagen, keine privaten Daten außer Name und Rückrufnummer. Bei Kunden- \
 oder Vertragsthemen zusätzlich: keine Beratung, keine Empfehlungen, keine Preise, keine \
@@ -84,7 +90,8 @@ def plan_call(
         betas=[config.FALLBACK_BETA],
         fallbacks="default",
         output_config={"effort": config.PLAN_EFFORT},
-        system=PLANNER_SYSTEM.format(owner=config.OWNER_NAME, contacts=contacts_as_text(contacts)),
+        system=PLANNER_SYSTEM.format(owner=config.OWNER_NAME, contacts=contacts_as_text(contacts),
+                                     default_address=config.DEFAULT_ADDRESS),
         messages=[{"role": "user", "content": f"{today_text(today)}\n\nAuftrag: {instruction}"}],
         output_format=CallBrief,
     )

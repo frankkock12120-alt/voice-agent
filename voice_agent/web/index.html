@@ -111,6 +111,10 @@
   details summary { cursor: pointer; color: var(--accent); font-weight: 600; font-size: 14px; }
   details ol { padding-left: 20px; margin: 8px 0 0; font-size: 14px; }
   .file { position: relative; overflow: hidden; }
+  .seg { display: flex; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 3px; gap: 3px; }
+  .seg button { flex: 1; padding: 9px 0; border-radius: 9px; background: transparent; color: var(--muted); font-weight: 600; }
+  .seg button.on { background: var(--card); color: var(--ink); box-shadow: var(--shadow); }
+  .tag { font-size: 12px; font-weight: 700; color: var(--accent); background: var(--accent-soft); border-radius: 6px; padding: 1px 6px; margin-left: 6px; vertical-align: 2px; }
   .file input { position: absolute; inset: 0; opacity: 0; }
 </style>
 </head>
@@ -213,7 +217,12 @@
   <h3 id="editTitle">Neuer Kontakt</h3>
   <div class="field"><p class="label">Name</p><input type="text" id="cName" autocomplete="name"></div>
   <div class="field"><p class="label">Telefonnummer</p><input type="tel" id="cPhone" autocomplete="tel"></div>
-  <div class="field"><p class="label">Hinweise für Lena (optional)</p><textarea id="cNotes" style="min-height:80px" placeholder="z. B. Immer nach Sandra fragen. Per Du."></textarea></div>
+  <div class="field"><p class="label">Anrede</p>
+    <div class="seg" id="cAnrede">
+      <button type="button" data-v="">Standard</button><button type="button" data-v="Sie">Sie</button><button type="button" data-v="Du">Du</button>
+    </div>
+  </div>
+  <div class="field"><p class="label">Hinweise für Lena (optional)</p><textarea id="cNotes" style="min-height:80px" placeholder="z. B. Immer nach Sandra fragen."></textarea></div>
   <button class="btn" id="saveContact">Speichern</button>
   <div style="height:10px"></div>
   <button class="btn ghost" id="deleteContact" hidden>Kontakt löschen</button>
@@ -295,7 +304,9 @@
     if (!items.length) list.append(el("div", "empty", contacts.length ? "Kein Treffer." : "Noch keine Kontakte. Lege einen an oder importiere sie aus deinem Handy."));
     items.forEach((c) => {
       const it = el("div", "item"); const top = el("div", "top");
-      const who = el("div", "who"); who.append(el("b", "", c.name), el("div", "sub", c.phone));
+      const who = el("div", "who"); const nm = el("b", "", c.name);
+      if (c.anrede) nm.append(el("span", "tag", c.anrede));
+      who.append(nm, el("div", "sub", c.phone));
       const edit = el("button", "icon-btn"); edit.setAttribute("aria-label", "Bearbeiten");
       edit.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4z"/></svg>';
       edit.onclick = () => openEdit(c);
@@ -311,12 +322,16 @@
     editingKey = c ? c.key : "";
     $("editTitle").textContent = c ? "Kontakt bearbeiten" : "Neuer Kontakt";
     $("cName").value = c ? c.name : ""; $("cPhone").value = c ? c.phone : ""; $("cNotes").value = c ? c.notes : "";
+    setAnrede(c ? c.anrede || "" : "");
     $("deleteContact").hidden = !c; openSheet("editSheet");
   }
+  let anrede = "";
+  function setAnrede(v) { anrede = v; document.querySelectorAll("#cAnrede button").forEach((b) => b.classList.toggle("on", b.dataset.v === v)); }
+  document.querySelectorAll("#cAnrede button").forEach((b) => (b.onclick = () => setAnrede(b.dataset.v)));
   $("addContact").onclick = () => openEdit(null);
   $("saveContact").onclick = async () => {
     try {
-      await api("/api/contacts", { key: editingKey, name: $("cName").value, phone: $("cPhone").value, notes: $("cNotes").value });
+      await api("/api/contacts", { key: editingKey, name: $("cName").value, phone: $("cPhone").value, notes: $("cNotes").value, anrede });
       closeSheets(); toast("Gespeichert"); loadContacts();
     } catch (e) { toast(e.message); }
   };
@@ -386,6 +401,7 @@
       const dd = el("dd"); if (Array.isArray(v)) { const ul = el("ul"); v.forEach((x) => ul.append(el("li", "", x))); dd.append(ul); } else dd.textContent = v; dl.append(dd); };
     add("Wen", [b.person_name, b.contact_name].filter(Boolean).join(" · ") || "—");
     add("Nummer", plan.number || "fehlt");
+    add("Anrede", b.address_form);
     add("Anliegen", b.purpose);
     add("Punkte", b.talking_points);
     add("Termine", (b.preferred_slots || []).map((s) => `${s.weekday}, ${s.date.split("-").reverse().join(".")} · ${s.earliest}–${s.latest} Uhr`));

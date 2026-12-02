@@ -191,7 +191,8 @@ def make_handler(app: App, token: str):
             if not self._authorized():
                 return self._json({"error": "Nicht angemeldet"}, HTTPStatus.UNAUTHORIZED)
             if url.path == "/api/info":
-                return self._json({"owner": config.OWNER_NAME, "agent": config.AGENT_NAME})
+                return self._json({"owner": config.OWNER_NAME, "agent": config.AGENT_NAME,
+                                   "anrede": config.DEFAULT_ADDRESS})
             if url.path == "/api/call":
                 since = int(parse_qs(url.query).get("since", ["0"])[0] or 0)
                 return self._json(app.job.snapshot(since) if app.job else None)
@@ -199,7 +200,7 @@ def make_handler(app: App, token: str):
                 return self._json(app.history())
             if url.path == "/api/contacts":
                 contacts = load_contacts(config.CONTACTS_FILE)
-                return self._json([{"key": k, **{f: str(c.get(f, "") or "") for f in ("name", "phone", "notes")}}
+                return self._json([{"key": k, **{f: str(c.get(f, "") or "") for f in ("name", "phone", "notes", "anrede")}}
                                    for k, c in contacts.items()])
             return self._json({"error": "Unbekannt"}, 404)
 
@@ -216,8 +217,10 @@ def make_handler(app: App, token: str):
                     return self._json(app.plan(instruction, str(data.get("nummer", "")).strip(),
                                                str(data.get("kontakt", ""))))
                 if path == "/api/contacts":
+                    anrede = data.get("anrede")
                     key = upsert_contact(config.CONTACTS_FILE, str(data.get("name", "")), str(data.get("phone", "")),
-                                         str(data.get("notes", "")), str(data.get("key", "")))
+                                         str(data.get("notes", "")), str(data.get("key", "")),
+                                         anrede if anrede in ("Du", "Sie", "") else None)
                     return self._json({"key": key})
                 if path == "/api/contacts/delete":
                     delete_contact(config.CONTACTS_FILE, str(data.get("key", "")))

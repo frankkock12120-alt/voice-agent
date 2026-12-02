@@ -184,6 +184,12 @@ def main() -> int:
     if input(f"\nJetzt {number} anrufen? [j/N] ").strip().lower() not in ("j", "ja", "y"):
         return 0
 
+    try:
+        next(synthesize("Hallo."))  # Stimme vor dem Wählen prüfen
+    except SpeechError as e:
+        print(f"\nDie Stimme funktioniert nicht, deshalb wird nicht angerufen:\n{e}")
+        return 1
+
     phone = SipPhone(
         os.getenv("SIP_REGISTRAR", "tel.t-online.de"), os.getenv("SIP_USER", ""),
         os.getenv("SIP_AUTH_USER", ""), os.getenv("SIP_PASSWORD", ""), int(os.getenv("SIP_PORT", "5060")),

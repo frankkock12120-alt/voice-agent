@@ -271,6 +271,11 @@ class SipPhone:
     _allow = "INVITE, ACK, BYE, CANCEL, OPTIONS"
 
     @property
+    def _reg_contact_uri(self) -> str:
+        # An- und Abmelden immer mit derselben Kontaktadresse, sonst lehnt der Server das Abmelden ab
+        return f"sip:{self.user}@{self.local_ip}:{self.local_port};transport=udp"
+
+    @property
     def _contact_uri(self) -> str:
         return f"sip:{self.user}@{self.public_ip}:{self.public_port};transport=udp"
 
@@ -306,7 +311,7 @@ class SipPhone:
             f"To: {to}",
             f"Call-ID: {call_id}",
             f"CSeq: {cseq} {method}",
-            f"Contact: <{self._contact_uri}>",
+            f"Contact: <{self._reg_contact_uri if method == 'REGISTER' else self._contact_uri}>",
             f"Allow: {self._allow}",
             "User-Agent: voice-agent/0.2",
             *extra,

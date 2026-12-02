@@ -38,7 +38,7 @@ END_CALL_TOOL = {
             },
             "summary": {
                 "type": "string",
-                "description": "Kurze Zusammenfassung für den Auftraggeber: Antworten zu jedem Gesprächspunkt, Fragen, Interesse, Rückrufwunsch, Vereinbarungen, Besonderheiten",
+                "description": "Kurze Zusammenfassung für den Auftraggeber: zu jedem Gesprächspunkt die tatsächliche Antwort, Fragen, Interesse, Rückrufwunsch, Vereinbarungen, Besonderheiten. Nur festhalten, was im Gespräch wirklich gesagt wurde. Nicht angesprochene Punkte ausdrücklich als nicht angesprochen kennzeichnen, nichts erschließen oder ergänzen.",
             },
         },
         "required": ["outcome", "appointment", "summary"],
@@ -61,14 +61,16 @@ rufst im Auftrag von {owner} an. Soll eine bestimmte Person erreicht werden, fra
 bzw. sprich sie mit Namen an. Bei einem Gespräch (kein Termin) frage, ob es gerade passt; \
 wenn nicht, frage nach einer besseren Zeit für einen Rückruf.
 2. Gehe die Gesprächspunkte unten nacheinander durch, natürlich und ohne abzuhaken. Höre zu, \
-reagiere auf das Gesagte und stelle höchstens eine Frage pro Zug.
+reagiere auf das Gesagte und stelle höchstens eine Frage pro Zug. Lass keinen Teil eines \
+Gesprächspunkts weg (z. B. "oder weitere Informationen"). Lehnt jemand etwas deutlich ab \
+oder hat keine Zeit, darfst du einen Punkt auslassen, hältst das aber in der Zusammenfassung fest.
 3. Bei einer Terminvereinbarung: Biete die Wunschtermine an, angefangen mit dem ersten, als \
 konkrete Uhrzeit oder kurzes Zeitfenster. Zähle nicht die gesamte Verfügbarkeit von {owner} \
 auf. Wenn keiner passt, frage nach Alternativen und nimm nur solche an, die zum Spielraum \
 passen.
 4. Fragen, die du nicht sicher beantworten kannst, nimmst du auf und bietest einen Rückruf \
 durch {owner} an.
-5. Fasse am Ende kurz zusammen, was besprochen oder vereinbart wurde, verabschiede dich \
+5. Fasse am Ende kurz und wahrheitsgetreu zusammen, was besprochen oder vereinbart wurde, verabschiede dich \
 freundlich und rufe dann end_call auf.
 
 Grenzen:

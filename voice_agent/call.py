@@ -77,12 +77,14 @@ class Mouth:
 class SentenceSplitter:
     """Gibt Text satzweise an die Stimme weiter, sobald ein Satz fertig ist."""
 
-    def __init__(self, mouth: Mouth):
+    def __init__(self, mouth: Mouth, emit=None):
         self.mouth = mouth
+        self.emit = emit
         self.buf = ""
 
     def __call__(self, chunk: str) -> None:
-        print(chunk, end="", flush=True)
+        if self.emit:
+            self.emit("lena_chunk", chunk)
         self.buf += chunk
         while m := re.search(r"[.!?](\s|$)", self.buf):
             if m.end() == len(self.buf) and not m.group(1):
@@ -95,10 +97,11 @@ class SentenceSplitter:
         self.buf = ""
 
 
-def listen(call, mouth: Mouth, detector: UtteranceDetector, timeout: float) -> bytes | None:
+def listen(call, mouth: Mouth, detector: UtteranceDetector, timeout: float,
+           stop: threading.Event | None = None) -> bytes | None:
     """Wartet auf die nächste Äußerung der Gegenseite. None = Stille bis Timeout."""
     end = time.monotonic() + timeout
-    while not call.ended.is_set():
+    while not call.ended.is_set() and not (stop and stop.is_set()):
         try:
             frames = [call.rtp.incoming.get(timeout=0.1)]
         except queue.Empty:
@@ -117,20 +120,35 @@ def listen(call, mouth: Mouth, detector: UtteranceDetector, timeout: float) -> b
     return None
 
 
-def run_call(agent: CallAgent, call) -> CallResult:
+def print_events(kind: str, text: str = "") -> None:
+    """Standard-Ausgabe im Terminal."""
+    if kind == "heard":
+        print(f"Gegenseite: {text}")
+        print(f"{config.AGENT_NAME}: ", end="", flush=True)
+    elif kind == "lena_chunk":
+        print(text, end="", flush=True)
+    elif kind == "lena_end":
+        print()
+    else:
+        print(text)
+
+
+def run_call(agent: CallAgent, call, emit=print_events, stop: threading.Event | None = None) -> CallResult:
     mouth = Mouth(call.rtp)
     detector = UtteranceDetector()
     started = time.monotonic()
     silent_turns = 0
     wait = FIRST_GREETING_WAIT
     while not call.ended.is_set():
+        if stop and stop.is_set():
+            return CallResult("other", "", "Vom Auftraggeber beendet.")
         if time.monotonic() - started > MAX_CALL_SECONDS:
             heard = "[Das Gespräch dauert schon sehr lange. Fasse zusammen und verabschiede dich jetzt.]"
         else:
-            utterance = listen(call, mouth, detector, wait)
+            utterance = listen(call, mouth, detector, wait, stop)
             wait = SILENCE_TURN
-            if call.ended.is_set():
-                break
+            if call.ended.is_set() or (stop and stop.is_set()):
+                continue
             if utterance is None:
                 silent_turns += 1
                 if silent_turns >= 4:
@@ -141,19 +159,62 @@ def run_call(agent: CallAgent, call) -> CallResult:
                 if not heard:
                     continue
                 silent_turns = 0
-        print(f"Gegenseite: {heard}")
-        print(f"{config.AGENT_NAME}: ", end="", flush=True)
-        splitter = SentenceSplitter(mouth)
+        emit("heard", heard)
+        splitter = SentenceSplitter(mouth, emit)
         turn = agent.respond(heard, on_text=splitter)
         splitter.flush()
-        print()
+        emit("lena_end", "")
         if mouth.error:
-            print(f"Fehler bei der Stimme: {mouth.error}")
+            emit("info", f"Fehler bei der Stimme: {mouth.error}")
             return CallResult("other", "", f"Abgebrochen: {mouth.error}")
         if turn.ended:
             mouth.wait_done()
             return turn.result
     return CallResult("hung_up", "", f"Gespräch beendet: {call.end_reason}")
+
+
+def make_phone() -> SipPhone:
+    return SipPhone(
+        os.getenv("SIP_REGISTRAR", "tel.t-online.de"), os.getenv("SIP_USER", ""),
+        os.getenv("SIP_AUTH_USER", ""), os.getenv("SIP_PASSWORD", ""), int(os.getenv("SIP_PORT", "5060")),
+    )
+
+
+def save_result(instruction: str, number: str, brief, result: CallResult) -> dict:
+    record = {"time": datetime.now().isoformat(timespec="seconds"), "instruction": instruction,
+              "number": number, "brief": brief.model_dump(), "result": result.__dict__}
+    config.CALLS_DIR.mkdir(exist_ok=True)
+    log = config.CALLS_DIR / f"{datetime.now():%Y%m%d-%H%M%S}-anruf.json"
+    log.write_text(json.dumps(record, ensure_ascii=False, indent=2), encoding="utf-8")
+    return record
+
+
+def execute_call(client, brief, number: str, emit=print_events,
+                 stop: threading.Event | None = None) -> CallResult:
+    """Kompletter Anruf: Stimme prüfen, anmelden, wählen, sprechen, auflegen, abmelden."""
+    try:
+        next(synthesize("Hallo."))  # Stimme vor dem Wählen prüfen
+    except SpeechError as e:
+        return CallResult("other", "", f"Die Stimme funktioniert nicht, deshalb wurde nicht angerufen: {e}")
+    phone = make_phone()
+    try:
+        phone.register()
+        emit("status", f"Wähle {number} …")
+        call = phone.call(number)
+        emit("status", "Verbunden.")
+        agent = CallAgent(client, brief)
+        try:
+            return run_call(agent, call, emit, stop)
+        finally:
+            call.hangup()
+    except SipError as e:
+        return CallResult("other", "", f"Telefonie: {e}")
+    finally:
+        for c in list(phone.calls.values()):
+            if not c.ended.is_set():
+                c.hangup()
+        phone.unregister()
+        phone.close()
 
 
 def main() -> int:
@@ -184,37 +245,12 @@ def main() -> int:
     if input(f"\nJetzt {number} anrufen? [j/N] ").strip().lower() not in ("j", "ja", "y"):
         return 0
 
-    try:
-        next(synthesize("Hallo."))  # Stimme vor dem Wählen prüfen
-    except SpeechError as e:
-        print(f"\nDie Stimme funktioniert nicht, deshalb wird nicht angerufen:\n{e}")
-        return 1
-
-    phone = SipPhone(
-        os.getenv("SIP_REGISTRAR", "tel.t-online.de"), os.getenv("SIP_USER", ""),
-        os.getenv("SIP_AUTH_USER", ""), os.getenv("SIP_PASSWORD", ""), int(os.getenv("SIP_PORT", "5060")),
-    )
+    print("(Abbrechen mit ctrl+C)\n")
     result = None
     try:
-        phone.register()
-        print(f"Wähle {number} … (Abbrechen mit ctrl+C)")
-        call = phone.call(number)
-        print("Verbunden.\n")
-        agent = CallAgent(client, brief)
-        try:
-            result = run_call(agent, call)
-        finally:
-            call.hangup()
-    except SipError as e:
-        print(f"\nTelefonie: {e}")
-        result = CallResult("other", "", str(e))
+        result = execute_call(client, brief, number)
     except KeyboardInterrupt:
         print("\nAbgebrochen.")
-        for c in list(phone.calls.values()):
-            c.hangup()
-    finally:
-        phone.unregister()
-        phone.close()
 
     if result:
         print("\n--- Gespräch beendet ---")
@@ -222,10 +258,7 @@ def main() -> int:
         if result.appointment:
             print(f"Termin:   {result.appointment}")
         print(f"Notiz:    {result.summary}")
-        config.CALLS_DIR.mkdir(exist_ok=True)
-        log = config.CALLS_DIR / f"{datetime.now():%Y%m%d-%H%M%S}-anruf.json"
-        log.write_text(json.dumps({"instruction": instruction, "number": number, "brief": brief.model_dump(),
-                                   "result": result.__dict__}, ensure_ascii=False, indent=2), encoding="utf-8")
+        save_result(instruction, number, brief, result)
     return 0
 
 

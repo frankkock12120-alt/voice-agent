@@ -1,0 +1,459 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lena</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Lena">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#f6f5f2" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#16181c" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+  :root {
+    --bg: #f6f5f2; --card: #ffffff; --ink: #1d1f23; --muted: #6b6f76; --line: #e6e3dd;
+    --accent: #0f766e; --accent-ink: #ffffff; --accent-soft: #e3f1ef;
+    --them: #eeece7; --lena: #0f766e; --lena-ink: #ffffff;
+    --danger: #c2410c; --danger-soft: #fbe9e0; --ok: #15803d; --ok-soft: #e4f3e8; --warn-soft: #fdf3d8;
+    --radius: 16px; --shadow: 0 1px 2px rgba(0,0,0,.04), 0 4px 16px rgba(0,0,0,.05);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #16181c; --card: #1f2227; --ink: #ecedef; --muted: #9a9fa8; --line: #2d3138;
+      --accent: #2dd4bf; --accent-ink: #062a26; --accent-soft: #163633;
+      --them: #2a2e35; --lena: #134e48; --lena-ink: #e8fffb;
+      --danger: #fb923c; --danger-soft: #3a2418; --ok: #4ade80; --ok-soft: #173322; --warn-soft: #3a3218;
+      --shadow: none;
+    }
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); }
+  body {
+    font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    padding: env(safe-area-inset-top) 0 calc(76px + env(safe-area-inset-bottom));
+    min-height: 100vh;
+  }
+  header { padding: 18px 20px 6px; display: flex; align-items: center; gap: 12px; }
+  header .logo { width: 38px; height: 38px; border-radius: 12px; background: var(--accent); display: grid; place-items: center; }
+  header h1 { font-size: 22px; margin: 0; letter-spacing: -.01em; }
+  header p { margin: 0; color: var(--muted); font-size: 13px; }
+  main { padding: 8px 16px 24px; max-width: 640px; margin: 0 auto; }
+  .view { display: none; } .view.on { display: block; }
+  .card { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); border: 1px solid var(--line); padding: 16px; margin-bottom: 14px; }
+  .label { font-size: 13px; font-weight: 600; color: var(--muted); margin: 0 0 6px; text-transform: none; }
+  textarea, input[type=text], input[type=tel], input[type=search] {
+    width: 100%; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line);
+    border-radius: 12px; padding: 12px 14px; outline: none;
+  }
+  textarea { min-height: 120px; resize: vertical; }
+  textarea:focus, input:focus { border-color: var(--accent); }
+  .hint { font-size: 13px; color: var(--muted); margin: 8px 2px 0; }
+  button { font: inherit; border: 0; cursor: pointer; }
+  .btn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 14px 16px; border-radius: 14px; font-weight: 600; font-size: 17px; background: var(--accent); color: var(--accent-ink); }
+  .btn:disabled { opacity: .5; }
+  .btn.ghost { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+  .btn.danger { background: var(--danger); color: #fff; }
+  .row { display: flex; gap: 10px; } .row > * { flex: 1; }
+  .chip { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; background: var(--accent-soft); }
+  .chip .who { flex: 1; min-width: 0; }
+  .chip .who b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chip .who span { color: var(--muted); font-size: 14px; }
+  .x { background: transparent; color: var(--muted); font-size: 22px; padding: 0 6px; }
+  .pick { display: flex; align-items: center; gap: 10px; width: 100%; padding: 12px 14px; border-radius: 12px; background: var(--bg); border: 1px dashed var(--line); color: var(--accent); font-weight: 600; }
+  .or { text-align: center; color: var(--muted); font-size: 13px; margin: 10px 0; }
+  .plan dl { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: 8px 14px; }
+  .plan dt { color: var(--muted); font-size: 14px; } .plan dd { margin: 0; }
+  .plan ul { margin: 0; padding-left: 18px; }
+  .question { background: var(--warn-soft); border-radius: 12px; padding: 12px; margin-bottom: 12px; }
+  .status { display: flex; align-items: center; gap: 10px; font-weight: 600; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 0 rgba(21,128,61,.5); animation: pulse 1.6s infinite; }
+  .dot.off { background: var(--muted); animation: none; }
+  @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(45,212,191,.45);} 70% { box-shadow: 0 0 0 10px rgba(45,212,191,0);} 100% { box-shadow: 0 0 0 0 rgba(45,212,191,0);} }
+  .chat { display: flex; flex-direction: column; gap: 8px; margin: 14px 0; }
+  .msg { max-width: 85%; padding: 10px 13px; border-radius: 16px; white-space: pre-wrap; word-wrap: break-word; }
+  .msg.them { align-self: flex-start; background: var(--them); border-bottom-left-radius: 6px; }
+  .msg.lena { align-self: flex-end; background: var(--lena); color: var(--lena-ink); border-bottom-right-radius: 6px; }
+  .msg.sys { align-self: center; background: transparent; color: var(--muted); font-size: 13px; padding: 2px; }
+  .badge { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 13px; font-weight: 700; background: var(--accent-soft); color: var(--accent); }
+  .badge.good { background: var(--ok-soft); color: var(--ok); } .badge.bad { background: var(--danger-soft); color: var(--danger); }
+  .result h2 { margin: 10px 0 6px; font-size: 20px; }
+  .list { display: flex; flex-direction: column; gap: 10px; }
+  .item { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; box-shadow: var(--shadow); }
+  .item .top { display: flex; align-items: center; gap: 10px; }
+  .item .top b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .item .who { flex: 1; min-width: 0; }
+  .item .who b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .icon-btn { background: transparent; color: var(--muted); padding: 8px; border-radius: 10px; display: grid; place-items: center; }
+  .item .sub { color: var(--muted); font-size: 14px; margin-top: 2px; }
+  .item .note { font-size: 14px; margin-top: 6px; }
+  .mini { padding: 8px 12px; border-radius: 10px; font-weight: 600; font-size: 14px; background: var(--accent-soft); color: var(--accent); }
+  .mini.plain { background: transparent; color: var(--muted); }
+  .empty { text-align: center; color: var(--muted); padding: 28px 10px; }
+  nav { position: fixed; left: 0; right: 0; bottom: 0; background: var(--card); border-top: 1px solid var(--line); display: flex; padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); }
+  nav button { flex: 1; background: transparent; color: var(--muted); display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 12px; font-weight: 600; padding: 6px 0; }
+  nav button.on { color: var(--accent); }
+  nav svg { width: 24px; height: 24px; }
+  .sheet-bg { position: fixed; inset: 0; background: rgba(0,0,0,.35); display: none; z-index: 10; }
+  .sheet { position: fixed; left: 0; right: 0; bottom: 0; max-height: 86vh; overflow: auto; background: var(--card); border-radius: 20px 20px 0 0; padding: 16px 16px calc(20px + env(safe-area-inset-bottom)); transform: translateY(100%); transition: transform .22s ease; z-index: 11; }
+  .sheet.on { transform: none; } .sheet-bg.on { display: block; }
+  .sheet h3 { margin: 4px 0 12px; font-size: 18px; }
+  .grab { width: 40px; height: 5px; border-radius: 3px; background: var(--line); margin: 0 auto 10px; }
+  .field { margin-bottom: 12px; }
+  .toast { position: fixed; left: 50%; bottom: calc(90px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 12px; font-size: 14px; opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 20; max-width: 90vw; }
+  .toast.on { opacity: 1; }
+  .spinner { width: 18px; height: 18px; border: 2.5px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin .8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  details summary { cursor: pointer; color: var(--accent); font-weight: 600; font-size: 14px; }
+  details ol { padding-left: 20px; margin: 8px 0 0; font-size: 14px; }
+  .file { position: relative; overflow: hidden; }
+  .file input { position: absolute; inset: 0; opacity: 0; }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo" aria-hidden="true">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--accent-ink)" stroke-width="2.4" stroke-linecap="round"><path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2"/></svg>
+  </div>
+  <div><h1>Lena</h1><p id="subtitle">Deine KI-Telefonassistentin</p></div>
+</header>
+
+<main>
+  <!-- Anruf -->
+  <section class="view on" id="v-call">
+    <div id="compose">
+      <div class="card">
+        <p class="label">Wen soll Lena anrufen?</p>
+        <div id="chosen"></div>
+        <button class="pick" id="pickBtn" type="button">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>
+          Kontakt wählen
+        </button>
+        <div class="or">oder Nummer eingeben</div>
+        <input type="tel" id="number" placeholder="z. B. 0151 1234567" autocomplete="tel">
+      </div>
+      <div class="card">
+        <p class="label">Was soll Lena erledigen?</p>
+        <textarea id="task" placeholder="z. B. Vereinbare einen Termin zum Haareschneiden für nächste Woche Donnerstag am Nachmittag."></textarea>
+        <p class="hint">Tipp: Tippe auf das Mikrofon deiner Tastatur und sprich den Auftrag einfach ein.</p>
+      </div>
+      <button class="btn" id="planBtn">Anruf planen</button>
+    </div>
+
+    <div id="review" hidden>
+      <div class="card plan" id="planCard"></div>
+      <div class="row">
+        <button class="btn ghost" id="backBtn">Ändern</button>
+        <button class="btn" id="dialBtn">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1L6.6 10.8z"/></svg>
+          Jetzt anrufen
+        </button>
+      </div>
+    </div>
+
+    <div id="live" hidden>
+      <div class="card">
+        <div class="status"><span class="dot" id="liveDot"></span><span id="liveTitle">Lena telefoniert</span></div>
+        <div class="hint" id="liveSub"></div>
+        <div class="chat" id="chat"></div>
+        <button class="btn danger" id="hangBtn">Auflegen</button>
+      </div>
+    </div>
+
+    <div id="done" hidden>
+      <div class="card result" id="resultCard"></div>
+      <button class="btn" id="newBtn">Neuer Auftrag</button>
+    </div>
+  </section>
+
+  <!-- Kontakte -->
+  <section class="view" id="v-contacts">
+    <div class="row" style="margin-bottom:12px">
+      <button class="btn" id="addContact">+ Neuer Kontakt</button>
+      <label class="btn ghost file">Importieren<input type="file" id="vcf" accept=".vcf,text/vcard,text/x-vcard,text/directory"></label>
+    </div>
+    <details class="card">
+      <summary>So holst du Kontakte aus deinem Handy</summary>
+      <ol>
+        <li><b>iPhone:</b> Kontakte-App öffnen, Kontakt antippen, ganz unten „Kontakt teilen“ → „In Dateien sichern“.</li>
+        <li><b>Mehrere auf einmal (iPhone):</b> In der Kontakte-App oben links „Listen“, eine Liste lange gedrückt halten → „Exportieren“ → „In Dateien sichern“.</li>
+        <li><b>Android:</b> Kontakte-App → Menü → „Importieren/Exportieren“ → „In .vcf-Datei exportieren“.</li>
+        <li>Hier auf „Importieren (.vcf)“ tippen und die gespeicherte Datei auswählen.</li>
+      </ol>
+    </details>
+    <input type="search" id="search" placeholder="Kontakte durchsuchen" style="margin-bottom:12px">
+    <div class="list" id="contactList"></div>
+  </section>
+
+  <!-- Verlauf -->
+  <section class="view" id="v-history">
+    <div class="list" id="historyList"></div>
+  </section>
+</main>
+
+<nav>
+  <button class="on" data-view="v-call"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1L6.6 10.8z"/></svg>Anruf</button>
+  <button data-view="v-contacts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 19c1-3.2 3.5-5 6.5-5s5.5 1.8 6.5 5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18.5 14c1.6.7 2.6 2.4 3 5"/></svg>Kontakte</button>
+  <button data-view="v-history"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Verlauf</button>
+</nav>
+
+<div class="sheet-bg" id="sheetBg"></div>
+<div class="sheet" id="pickSheet">
+  <div class="grab"></div>
+  <h3>Kontakt wählen</h3>
+  <input type="search" id="pickSearch" placeholder="Suchen" style="margin-bottom:12px">
+  <div class="list" id="pickList"></div>
+</div>
+<div class="sheet" id="editSheet">
+  <div class="grab"></div>
+  <h3 id="editTitle">Neuer Kontakt</h3>
+  <div class="field"><p class="label">Name</p><input type="text" id="cName" autocomplete="name"></div>
+  <div class="field"><p class="label">Telefonnummer</p><input type="tel" id="cPhone" autocomplete="tel"></div>
+  <div class="field"><p class="label">Hinweise für Lena (optional)</p><textarea id="cNotes" style="min-height:80px" placeholder="z. B. Immer nach Sandra fragen. Per Du."></textarea></div>
+  <button class="btn" id="saveContact">Speichern</button>
+  <div style="height:10px"></div>
+  <button class="btn ghost" id="deleteContact" hidden>Kontakt löschen</button>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const params = new URLSearchParams(location.search);
+  let token = params.get("t") || "";
+  try { if (token) localStorage.setItem("lena_token", token); else token = localStorage.getItem("lena_token") || ""; } catch (e) {}
+
+  const OUTCOMES = {
+    booked: ["Termin vereinbart", "good"], no_slot: ["Kein Termin frei", "bad"], completed: ["Erledigt", "good"],
+    callback_needed: ["Rückruf gewünscht", ""], not_interested: ["Kein Interesse", "bad"],
+    do_not_call: ["Nicht mehr anrufen", "bad"], voicemail: ["Mailbox", ""], wrong_number: ["Falsche Nummer", "bad"],
+    hung_up: ["Aufgelegt", ""], other: ["Sonstiges", ""],
+  };
+  let contacts = [], chosen = null, plan = null, since = 0, polling = null, editingKey = "";
+
+  function toast(text) {
+    const t = $("toast"); t.textContent = text; t.classList.add("on");
+    clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove("on"), 3200);
+  }
+  async function api(path, body) {
+    const res = await fetch(path, {
+      method: body ? "POST" : "GET",
+      headers: { "X-Token": token, ...(body ? { "Content-Type": "application/json" } : {}) },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.status === 401) throw new Error("Nicht angemeldet. Bitte die Adresse aus dem Mac-Terminal (mit ?t=…) öffnen.");
+    if (!res.ok) throw new Error(data.error || "Fehler " + res.status);
+    return data;
+  }
+  function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function busy(btn, on, label) {
+    btn.disabled = on;
+    if (on) { btn.dataset.label = btn.innerHTML; btn.innerHTML = '<span class="spinner"></span>' + (label || ""); }
+    else if (btn.dataset.label) btn.innerHTML = btn.dataset.label;
+  }
+
+  // Navigation
+  document.querySelectorAll("nav button").forEach((b) => b.addEventListener("click", () => show(b.dataset.view)));
+  function show(view) {
+    document.querySelectorAll(".view").forEach((v) => v.classList.toggle("on", v.id === view));
+    document.querySelectorAll("nav button").forEach((b) => b.classList.toggle("on", b.dataset.view === view));
+    if (view === "v-contacts") loadContacts();
+    if (view === "v-history") loadHistory();
+    scrollTo(0, 0);
+  }
+  function step(name) { ["compose", "review", "live", "done"].forEach((s) => ($(s).hidden = s !== name)); scrollTo(0, 0); }
+
+  // Sheets
+  function openSheet(id) { $("sheetBg").classList.add("on"); $(id).classList.add("on"); }
+  function closeSheets() { $("sheetBg").classList.remove("on"); document.querySelectorAll(".sheet").forEach((s) => s.classList.remove("on")); }
+  $("sheetBg").addEventListener("click", closeSheets);
+
+  // Kontakte
+  async function loadContacts() {
+    try { contacts = await api("/api/contacts"); } catch (e) { toast(e.message); }
+    renderContacts();
+  }
+  function match(c, q) { q = q.trim().toLowerCase(); return !q || (c.name + " " + c.phone + " " + c.notes).toLowerCase().includes(q); }
+  function renderContacts() {
+    const list = $("contactList"); list.replaceChildren();
+    const items = contacts.filter((c) => match(c, $("search").value));
+    if (!items.length) list.append(el("div", "empty", contacts.length ? "Kein Treffer." : "Noch keine Kontakte. Lege einen an oder importiere sie aus deinem Handy."));
+    items.forEach((c) => {
+      const it = el("div", "item"); const top = el("div", "top");
+      const who = el("div", "who"); who.append(el("b", "", c.name), el("div", "sub", c.phone));
+      const edit = el("button", "icon-btn"); edit.setAttribute("aria-label", "Bearbeiten");
+      edit.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4z"/></svg>';
+      edit.onclick = () => openEdit(c);
+      const call = el("button", "mini", "Wählen"); call.onclick = () => { choose(c); show("v-call"); };
+      top.append(who, edit, call); it.append(top);
+      if (c.notes) it.append(el("div", "note", c.notes));
+      list.append(it);
+    });
+  }
+  $("search").addEventListener("input", renderContacts);
+
+  function openEdit(c) {
+    editingKey = c ? c.key : "";
+    $("editTitle").textContent = c ? "Kontakt bearbeiten" : "Neuer Kontakt";
+    $("cName").value = c ? c.name : ""; $("cPhone").value = c ? c.phone : ""; $("cNotes").value = c ? c.notes : "";
+    $("deleteContact").hidden = !c; openSheet("editSheet");
+  }
+  $("addContact").onclick = () => openEdit(null);
+  $("saveContact").onclick = async () => {
+    try {
+      await api("/api/contacts", { key: editingKey, name: $("cName").value, phone: $("cPhone").value, notes: $("cNotes").value });
+      closeSheets(); toast("Gespeichert"); loadContacts();
+    } catch (e) { toast(e.message); }
+  };
+  $("deleteContact").onclick = async () => {
+    if (!confirm("Kontakt wirklich löschen?")) return;
+    try { await api("/api/contacts/delete", { key: editingKey }); closeSheets(); toast("Gelöscht"); loadContacts(); }
+    catch (e) { toast(e.message); }
+  };
+  $("vcf").addEventListener("change", async (ev) => {
+    const file = ev.target.files[0]; if (!file) return;
+    try { const text = await file.text(); const r = await api("/api/contacts/import", { vcf: text }); toast(r.imported + " Kontakt(e) importiert"); loadContacts(); }
+    catch (e) { toast(e.message); }
+    ev.target.value = "";
+  });
+
+  // Kontakt für den Anruf wählen
+  function choose(c) {
+    chosen = c; $("number").value = "";
+    const box = $("chosen"); box.replaceChildren();
+    if (!c) { $("pickBtn").hidden = false; return; }
+    const chip = el("div", "chip"); const who = el("div", "who");
+    who.append(el("b", "", c.name), el("span", "", c.phone));
+    const x = el("button", "x", "×"); x.setAttribute("aria-label", "Auswahl entfernen"); x.onclick = () => choose(null);
+    chip.append(who, x); box.append(chip); $("pickBtn").hidden = true;
+  }
+  function renderPick() {
+    const list = $("pickList"); list.replaceChildren();
+    const items = contacts.filter((c) => match(c, $("pickSearch").value));
+    if (!items.length) list.append(el("div", "empty", contacts.length ? "Kein Treffer." : "Noch keine Kontakte gespeichert. Lege sie im Reiter „Kontakte“ an."));
+    items.forEach((c) => {
+      const it = el("button", "item"); it.style.textAlign = "left"; it.style.width = "100%";
+      it.append(el("b", "", c.name), el("div", "sub", c.phone));
+      it.onclick = () => { choose(c); closeSheets(); };
+      list.append(it);
+    });
+  }
+  $("pickBtn").onclick = async () => { await loadContacts(); $("pickSearch").value = ""; renderPick(); openSheet("pickSheet"); };
+  $("pickSearch").addEventListener("input", renderPick);
+  $("number").addEventListener("input", () => { if ($("number").value && chosen) choose(null); });
+
+  // Planen
+  async function makePlan(extra) {
+    const task = $("task").value.trim();
+    if (!task) return toast("Sag Lena zuerst, was sie erledigen soll.");
+    const btn = $("planBtn"); busy(btn, true, " Lena plant …");
+    try {
+      plan = await api("/api/plan", { auftrag: task + (extra ? "\nErgänzung: " + extra : ""), nummer: $("number").value, kontakt: chosen ? chosen.key : "" });
+      renderPlan(); step("review");
+    } catch (e) { toast(e.message); }
+    busy(btn, false);
+  }
+  $("planBtn").onclick = () => makePlan("");
+  $("backBtn").onclick = () => step("compose");
+
+  function renderPlan() {
+    const b = plan.brief, card = $("planCard"); card.replaceChildren();
+    if (b.status === "needs_clarification" && b.clarification_question) {
+      const q = el("div", "question"); q.append(el("b", "", "Rückfrage von Lena"), el("div", "", b.clarification_question));
+      const inp = el("input"); inp.type = "text"; inp.placeholder = "Deine Antwort"; inp.style.marginTop = "8px";
+      const ok = el("button", "mini", "Antworten"); ok.style.marginTop = "8px";
+      ok.onclick = () => { step("compose"); makePlan(inp.value); };
+      q.append(inp, ok); card.append(q);
+    }
+    card.append(el("p", "label", "Anrufplan"));
+    const dl = el("dl");
+    const add = (k, v) => { if (!v || (Array.isArray(v) && !v.length)) return; dl.append(el("dt", "", k));
+      const dd = el("dd"); if (Array.isArray(v)) { const ul = el("ul"); v.forEach((x) => ul.append(el("li", "", x))); dd.append(ul); } else dd.textContent = v; dl.append(dd); };
+    add("Wen", [b.person_name, b.contact_name].filter(Boolean).join(" · ") || "—");
+    add("Nummer", plan.number || "fehlt");
+    add("Anliegen", b.purpose);
+    add("Punkte", b.talking_points);
+    add("Termine", (b.preferred_slots || []).map((s) => `${s.weekday}, ${s.date.split("-").reverse().join(".")} · ${s.earliest}–${s.latest} Uhr`));
+    add("Spielraum", b.flexibility);
+    card.append(dl);
+    $("dialBtn").disabled = !plan.number;
+  }
+
+  // Anrufen und live mitlesen
+  $("dialBtn").onclick = async () => {
+    const btn = $("dialBtn"); busy(btn, true, " Starte …");
+    try { await api("/api/call", { plan_id: plan.plan_id }); since = 0; $("chat").replaceChildren(); startLive(); }
+    catch (e) { toast(e.message); }
+    busy(btn, false);
+  };
+  $("hangBtn").onclick = async () => { try { await api("/api/hangup", {}); toast("Lena legt auf …"); } catch (e) { toast(e.message); } };
+  $("newBtn").onclick = () => { $("task").value = ""; choose(null); step("compose"); };
+
+  function startLive() { step("live"); $("liveDot").classList.remove("off"); $("liveTitle").textContent = "Lena telefoniert"; clearInterval(polling); poll(); polling = setInterval(poll, 700); }
+  let lenaBubble = null;
+  async function poll() {
+    let s; try { s = await api("/api/call?since=" + since); } catch (e) { return; }
+    if (!s) return;
+    $("liveSub").textContent = s.contact + (s.number && s.contact !== s.number ? " · " + s.number : "");
+    const chat = $("chat");
+    s.events.forEach((ev) => {
+      if (ev.kind === "heard") { chat.append(el("div", "msg them", ev.text)); lenaBubble = null; }
+      else if (ev.kind === "lena_chunk") { if (!lenaBubble) { lenaBubble = el("div", "msg lena", ""); chat.append(lenaBubble); } lenaBubble.textContent += ev.text; }
+      else if (ev.kind === "lena_end") { lenaBubble = null; }
+      else if (ev.text) { chat.append(el("div", "msg sys", ev.text)); }
+    });
+    since = s.next;
+    if (s.events.length) window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
+    if (s.state === "beendet" && s.result) { clearInterval(polling); $("liveDot").classList.add("off"); showResult(s.result); }
+  }
+  function showResult(r) {
+    const card = $("resultCard"); card.replaceChildren();
+    const [label, tone] = OUTCOMES[r.outcome] || [r.outcome, ""];
+    card.append(el("span", "badge " + tone, label));
+    if (r.appointment) card.append(el("h2", "", "Termin: " + fmtDate(r.appointment)));
+    card.append(el("p", "label", "Notiz"), el("div", "", r.summary || "—"));
+    const t = $("chat").cloneNode(true); t.removeAttribute("id");
+    if (t.children.length) { const d = el("details"); d.append(el("summary", "", "Gespräch anzeigen"), t); d.style.marginTop = "14px"; card.append(d); }
+    step("done");
+  }
+  function fmtDate(s) { const m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}:\d{2})/.exec(s || ""); return m ? `${m[3]}.${m[2]}.${m[1]}, ${m[4]} Uhr` : s; }
+
+  // Verlauf
+  async function loadHistory() {
+    const list = $("historyList"); list.replaceChildren();
+    let items = []; try { items = await api("/api/history"); } catch (e) { toast(e.message); }
+    if (!items.length) list.append(el("div", "empty", "Noch keine Anrufe."));
+    items.forEach((h) => {
+      const r = h.result || {}, [label, tone] = OUTCOMES[r.outcome] || [r.outcome || "—", ""];
+      const it = el("div", "item"); const top = el("div", "top");
+      top.append(el("b", "", h.contact || "Unbekannt"), el("span", "badge " + tone, label));
+      it.append(top, el("div", "sub", fmtWhen(h.time) + (h.purpose ? " · " + h.purpose : "")));
+      if (r.appointment) it.append(el("div", "note", "Termin: " + fmtDate(r.appointment)));
+      if (r.summary) it.append(el("div", "note", r.summary));
+      list.append(it);
+    });
+  }
+  function fmtWhen(s) {
+    let m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}:\d{2})/.exec(s || "") || /^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})/.exec(s || "");
+    if (!m) return s || ""; return m.length === 6 ? `${m[3]}.${m[2]}.${m[1]}, ${m[4]}:${m[5]}` : `${m[3]}.${m[2]}.${m[1]}, ${m[4]}`;
+  }
+
+  // Start
+  (async () => {
+    if (!token) { toast("Bitte die Adresse aus dem Mac-Terminal (mit ?t=…) öffnen."); return; }
+    try {
+      const info = await api("/api/info");
+      $("subtitle").textContent = "Telefonassistentin von " + info.owner;
+      const s = await api("/api/call?since=0");
+      if (s && s.state === "läuft") { since = 0; startLive(); }
+    } catch (e) { toast(e.message); }
+  })();
+})();
+</script>
+</body>
+</html>

@@ -33,7 +33,7 @@ mehrere inklusive). Dann kommen eingehende Anrufe nicht durcheinander.
 | 1 | Auftrag verstehen → Anrufplan; Gespräch als **Text-Simulation** im Terminal | ✅ gebaut |
 | 2 | Stimme und Spracherkennung über ElevenLabs | ✅ gebaut |
 | 3 | Echte Anrufe über die Telekom (SIP-Client) | ✅ gebaut, Zugang getestet; erster echter Anruf steht aus |
-| 4 | App: Auftrag per Sprache vom Handy, Ergebnis als Benachrichtigung, Termin in den Kalender | offen |
+| 4 | Handy-App (Web-App vom Mac): Aufträge, Kontakte, Live-Mitlesen, Verlauf | ✅ gebaut |
 
 ## Stufe 1 ausprobieren
 
@@ -63,6 +63,21 @@ Ablauf eines Anrufs: Telekom-Anmeldung → Anruf → Gegenseite spricht → Spra
 (ElevenLabs Scribe) → Claude antwortet → Stimme (ElevenLabs Flash, satzweise gestreamt) →
 Telefonleitung. Lena hört nicht zu, während sie selbst spricht. Es wird kein Audio gespeichert.
 
+## Handy-App
+
+```bash
+caffeinate -i python -m voice_agent.server
+```
+
+Das Terminal zeigt eine Adresse wie `http://192.168.2.114:8080/?t=…`. Auf dem Handy (im
+selben WLAN) öffnen und über „Teilen“ → „Zum Home-Bildschirm“ als App ablegen.
+`caffeinate` hält den Mac wach, solange der Server läuft. Der Schlüssel `?t=…` (in der
+`.env` als `APP_TOKEN`) verhindert, dass andere Geräte im WLAN Lena anrufen lassen.
+
+In der App: Kontakt wählen oder Nummer eingeben, Auftrag tippen oder diktieren, Anrufplan
+prüfen, anrufen und live mitlesen, Ergebnis und Verlauf ansehen. Kontakte lassen sich von
+Hand anlegen oder als .vcf-Datei aus dem Handy-Telefonbuch importieren.
+
 ## Aufbau
 
 ```
@@ -74,6 +89,8 @@ voice_agent/
   simulate.py     Probe-Telefonat im Terminal (Text)
   call.py         Echter Anruf mit Stimme
   voice.py        Stimme auswählen und probehören
+  server.py       Webserver für die Handy-App
+  web/            Oberfläche der Handy-App
   speech.py       ElevenLabs: Text → Sprache, Sprache → Text
   audio.py        G.711-Telefonaudio, Erkennung von Sprechpausen
   telephony/      sip.py = SIP-Telefon (Anmelden, Anrufen, RTP), sip_check.py = Zugangstest

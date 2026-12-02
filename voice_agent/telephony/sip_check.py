@@ -33,16 +33,17 @@ def _md5(s: str) -> str:
     return hashlib.md5(s.encode()).hexdigest()
 
 
-def resolve_server() -> tuple[str, int]:
+def resolve_server(domain: str = "", port: int = 0) -> tuple[str, int]:
     """Findet den SIP-Server. Die Telekom veröffentlicht ihn nur als SRV-Eintrag."""
+    domain, port = domain or REGISTRAR, port or PORT
     try:
-        records = sorted(dns.resolver.resolve(f"_sip._udp.{REGISTRAR}", "SRV"),
+        records = sorted(dns.resolver.resolve(f"_sip._udp.{domain}", "SRV"),
                          key=lambda r: (r.priority, -r.weight))
         if records:
             return str(records[0].target).rstrip("."), records[0].port
     except Exception:
         pass
-    return REGISTRAR, PORT
+    return domain, port
 
 
 def _local_ip(host: str, port: int) -> str:

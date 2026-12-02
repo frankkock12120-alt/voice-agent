@@ -31,8 +31,8 @@ mehrere inklusive). Dann kommen eingehende Anrufe nicht durcheinander.
 | Stufe | Inhalt | Stand |
 |---|---|---|
 | 1 | Auftrag verstehen → Anrufplan; Gespräch als **Text-Simulation** im Terminal | ✅ gebaut |
-| 2 | Sprache am PC: Mikrofon + Lautsprecher, deutsche Frauenstimme (TTS), Spracherkennung (STT) | offen |
-| 3 | Echte Anrufe über die Telekom (SIP-Client) | Zugangstest `sip_check` fertig, Anrufe offen |
+| 2 | Stimme und Spracherkennung über ElevenLabs | ✅ gebaut |
+| 3 | Echte Anrufe über die Telekom (SIP-Client) | ✅ gebaut, Zugang getestet; erster echter Anruf steht aus |
 | 4 | App: Auftrag per Sprache vom Handy, Ergebnis als Benachrichtigung, Termin in den Kalender | offen |
 
 ## Stufe 1 ausprobieren
@@ -49,6 +49,20 @@ python -m voice_agent.simulate "Vereinbare einen Termin bei meinem Friseur für 
 Du spielst dann den Friseur und tippst, was er am Telefon sagen würde. So lässt sich die
 Gesprächsführung testen und verbessern, bevor echtes Geld für Telefon und Stimme fließt.
 
+## Echter Anruf
+
+```bash
+python -m voice_agent.voice                      # Stimmen anzeigen
+python -m voice_agent.voice hoeren <VOICE_ID>    # Probe hören
+python -m voice_agent.voice nehmen <VOICE_ID>    # Stimme festlegen
+python -m voice_agent.call --an +49170... "Frag nach einem Termin am Freitag"   # Test: eigenes Handy
+python -m voice_agent.call "Vereinbare einen Termin bei meinem Friseur für nächste Woche Donnerstag"
+```
+
+Ablauf eines Anrufs: Telekom-Anmeldung → Anruf → Gegenseite spricht → Spracherkennung
+(ElevenLabs Scribe) → Claude antwortet → Stimme (ElevenLabs Flash, satzweise gestreamt) →
+Telefonleitung. Lena hört nicht zu, während sie selbst spricht. Es wird kein Audio gespeichert.
+
 ## Aufbau
 
 ```
@@ -57,8 +71,12 @@ voice_agent/
   contacts.py     Telefonbuch (contacts.yaml)
   planner.py      Auftrag → strukturierter Anrufplan (Datum ausrechnen, Wunschtermine, Grenzen)
   call_agent.py   Gesprächsführung: hört Text, antwortet Text, beendet mit Ergebnis
-  simulate.py     Probe-Telefonat im Terminal
-  telephony/      Stufe 3: SIP bei der Telekom (sip_check.py = Zugangstest)
+  simulate.py     Probe-Telefonat im Terminal (Text)
+  call.py         Echter Anruf mit Stimme
+  voice.py        Stimme auswählen und probehören
+  speech.py       ElevenLabs: Text → Sprache, Sprache → Text
+  audio.py        G.711-Telefonaudio, Erkennung von Sprechpausen
+  telephony/      sip.py = SIP-Telefon (Anmelden, Anrufen, RTP), sip_check.py = Zugangstest
 ```
 
 Für die Planung und das Gespräch nutzt das Projekt Claude Opus 5.5 über die Anthropic API.

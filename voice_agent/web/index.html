@@ -246,9 +246,19 @@
       body: body ? JSON.stringify(body) : undefined,
     });
     const data = await res.json().catch(() => ({}));
-    if (res.status === 401) throw new Error("Nicht angemeldet. Bitte die Adresse aus dem Mac-Terminal (mit ?t=…) öffnen.");
+    if (res.status === 401) { askToken(); throw new Error("Nicht angemeldet. Bitte den Zugangsschlüssel eingeben."); }
     if (!res.ok) throw new Error(data.error || "Fehler " + res.status);
     return data;
+  }
+  function askToken() {
+    if (askToken.open) return; askToken.open = true;
+    const t = prompt("Zugangsschlüssel eingeben.\nEr steht im Mac-Terminal in der Adresse hinter ?t=");
+    askToken.open = false;
+    if (t && t.trim()) {
+      token = t.trim().replace(/^.*[?&]t=/, "");
+      try { localStorage.setItem("lena_token", token); } catch (e) {}
+      location.replace(location.pathname + "?t=" + encodeURIComponent(token));
+    }
   }
   function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function busy(btn, on, label) {
@@ -445,7 +455,7 @@
 
   // Start
   (async () => {
-    if (!token) { toast("Bitte die Adresse aus dem Mac-Terminal (mit ?t=…) öffnen."); return; }
+    if (!token) { askToken(); return; }
     try {
       const info = await api("/api/info");
       $("subtitle").textContent = "Telefonassistentin von " + info.owner;

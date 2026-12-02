@@ -3,6 +3,7 @@
     python -m voice_agent.voice                 # verfügbare Stimmen anzeigen
     python -m voice_agent.voice hoeren <ID>     # Probesatz über die Mac-Lautsprecher (in Telefonqualität)
     python -m voice_agent.voice nehmen <ID>     # Stimme für Lena festlegen (.env)
+    python -m voice_agent.voice modelle         # verfügbare Sprachmodelle anzeigen
 """
 
 import re
@@ -12,7 +13,7 @@ import tempfile
 import wave
 
 from . import config
-from .speech import list_voices, synthesize
+from .speech import TTS_MODEL, list_models, list_voices, synthesize
 
 SAMPLE = ("Guten Tag, hier ist Lena, die KI-Assistentin von {owner}. "
           "Ich würde gerne einen Termin vereinbaren. Hätten Sie am Donnerstag um halb drei noch etwas frei?")
@@ -53,10 +54,22 @@ def choose(voice_id: str) -> None:
     print(f"Lena spricht jetzt mit der Stimme {voice_id}.")
 
 
+def models() -> None:
+    print(f"Aktuell eingestellt: {TTS_MODEL}\n")
+    for m in list_models():
+        if not m.get("can_do_text_to_speech"):
+            continue
+        langs = {lang.get("language_id") for lang in m.get("languages") or []}
+        print(f"{m.get('model_id', ''):28} {'Deutsch' if 'de' in langs else '       '}  {m.get('name', '')}")
+    print("\nModell wechseln: in der .env ELEVENLABS_TTS_MODEL=<model_id> eintragen.")
+
+
 def main() -> int:
     args = sys.argv[1:]
     if not args:
         show()
+    elif args[0] == "modelle":
+        models()
     elif args[0] == "hoeren" and len(args) == 2:
         listen(args[1])
     elif args[0] == "nehmen" and len(args) == 2:

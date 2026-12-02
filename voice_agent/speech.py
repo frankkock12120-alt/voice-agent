@@ -93,3 +93,9 @@ def list_voices() -> list[dict]:
     req = urllib.request.Request(f"{API}/v1/voices", method="GET")
     with _open(req) as resp:
         return json.loads(resp.read()).get("voices", [])
+
+
+def list_models() -> list[dict]:
+    req = urllib.request.Request(f"{API}/v1/models", method="GET")
+    with _open(req) as resp:
+        return json.loads(resp.read())

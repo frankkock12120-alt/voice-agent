@@ -1,0 +1,9 @@
+# Kopiere nach contacts.yaml. Die Assistentin sucht hier die Nummer zum Namen.
+friseur:
+  name: Salon Haarscharf
+  phone: "+49 30 1234567"
+  notes: "Ich gehe immer zu Sandra. Waschen, Schneiden, Föhnen dauert ca. 45 Min."
+zahnarzt:
+  name: Zahnarztpraxis Dr. Muster
+  phone: "+49 30 7654321"
+  notes: ""

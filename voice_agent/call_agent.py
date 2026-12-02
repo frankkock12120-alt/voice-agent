@@ -1,0 +1,165 @@
+"""Stufe 1b: Das eigentliche Telefongespräch.
+
+Die Klasse ist bewusst unabhängig vom "Kanal": Sie bekommt Text (was die Gegenseite
+gesagt hat) und liefert Text (was die Assistentin sagen soll). Im Simulator kommt der
+Text von der Tastatur; später kommt er aus der Spracherkennung, und die Antwort geht
+an die Sprachausgabe (TTS) und über die Telekom ins Telefonnetz.
+"""
+
+from dataclasses import dataclass, field
+from datetime import date
+from typing import Callable, Optional
+
+import anthropic
+
+from . import config
+from .planner import CallBrief, today_text
+
+END_CALL_TOOL = {
+    "name": "end_call",
+    "description": (
+        "Beendet das Telefonat. Rufe dieses Werkzeug auf, sobald du dich verabschiedet hast "
+        "(der Abschiedssatz steht im selben Zug davor als normaler Text), oder sofort, wenn "
+        "aufgelegt wurde, eine Mailbox/Bandansage kommt oder es die falsche Nummer ist."
+    ),
+    "strict": True,
+    "input_schema": {
+        "type": "object",
+        "properties": {
+            "outcome": {
+                "type": "string",
+                "enum": ["booked", "no_slot", "callback_needed", "voicemail", "wrong_number", "hung_up", "other"],
+            },
+            "appointment": {
+                "type": "string",
+                "description": "Vereinbarter Termin als 'YYYY-MM-DD HH:MM', sonst leer",
+            },
+            "summary": {
+                "type": "string",
+                "description": "Kurze Zusammenfassung für den Auftraggeber: was vereinbart wurde, mit wem, Besonderheiten",
+            },
+        },
+        "required": ["outcome", "appointment", "summary"],
+        "additionalProperties": False,
+    },
+}
+
+CALL_SYSTEM = """Du bist {agent}, die KI-Telefonassistentin von {owner}. Du führst gerade ein \
+echtes Telefonat auf Deutsch. Alles, was du schreibst, wird 1:1 vorgelesen.
+
+So sprichst du:
+- Freundlich, natürlich, höflich, mit "Sie". Kurze Sätze, meist ein bis zwei pro Zug.
+- Keine Aufzählungen, keine Sternchen, keine Emojis, keine Klammern, keine Abkürzungen.
+- Datum und Uhrzeit so, wie man sie sagt: "Donnerstag, den zwölften Dezember, um halb drei".
+- Wenn du etwas nicht verstanden hast, bitte freundlich um Wiederholung.
+
+Ablauf:
+1. Begrüße und stelle dich gleich zu Beginn ehrlich vor: Du bist eine KI-Assistentin und \
+rufst im Auftrag von {owner} an. Nenne dann kurz dein Anliegen.
+2. Biete die Wunschtermine an, angefangen mit dem ersten. Frage nicht alle auf einmal ab.
+3. Wenn keiner passt, frage nach Alternativen und nimm nur solche an, die zu den Vorgaben \
+unten passen. Sonst bedanke dich und sage, dass {owner} sich nochmal meldet.
+4. Bestätige einen vereinbarten Termin am Ende einmal vollständig (Tag, Datum, Uhrzeit, \
+Leistung) und verabschiede dich. Danach rufst du end_call auf.
+
+Grenzen:
+- Fragt jemand, ob du ein Mensch bist: Sage ehrlich, dass du eine KI bist.
+- Wenn jemand nicht mit einer KI sprechen möchte, entschuldige dich höflich, sage, dass sich \
+{owner} selbst meldet, und beende das Gespräch.
+- Gib nichts heraus und sage nichts zu, was unter "Darf nicht" steht. Erfinde keine Fakten \
+über {owner}. Bei Fragen, die du nicht beantworten kannst: "Das kläre ich mit {owner} und \
+wir melden uns."
+- "[Stille]" bedeutet, dass die Gegenseite gerade nichts sagt. Frage nach einer Weile \
+freundlich nach, ob die Verbindung noch steht.
+
+{today}
+
+Anrufplan:
+- Angerufen wird: {contact_name}
+- Anliegen: {purpose}
+- Details: {service_details}
+- Wunschtermine (in dieser Reihenfolge):
+{slots}
+- Spielraum: {flexibility}
+- Darf nicht: {must_not}
+"""
+
+
+@dataclass
+class CallResult:
+    outcome: str
+    appointment: str
+    summary: str
+
+
+@dataclass
+class AgentTurn:
+    say: str
+    result: Optional[CallResult] = None
+
+    @property
+    def ended(self) -> bool:
+        return self.result is not None
+
+
+@dataclass
+class CallAgent:
+    client: anthropic.Anthropic
+    brief: CallBrief
+    today: date = field(default_factory=date.today)
+    messages: list = field(default_factory=list)
+
+    def system_prompt(self) -> str:
+        slots = "\n".join(
+            f"  {i}. {s.weekday}, {s.date}, zwischen {s.earliest} und {s.latest} Uhr"
+            for i, s in enumerate(self.brief.preferred_slots, 1)
+        ) or "  (keine)"
+        return CALL_SYSTEM.format(
+            agent=config.AGENT_NAME,
+            owner=config.OWNER_NAME,
+            today=today_text(self.today),
+            contact_name=self.brief.contact_name or "unbekannt",
+            purpose=self.brief.purpose,
+            service_details=self.brief.service_details,
+            slots=slots,
+            flexibility=self.brief.flexibility,
+            must_not=self.brief.must_not,
+        )
+
+    def respond(self, heard: str, on_text: Optional[Callable[[str], None]] = None) -> AgentTurn:
+        """Verarbeitet, was die Gegenseite gesagt hat, und liefert die Antwort.
+
+        on_text bekommt die Antwort Stück für Stück, sobald sie entsteht. Später fließt
+        das direkt in die Sprachausgabe, damit die Assistentin ohne Pause losspricht.
+        """
+        self.messages.append({"role": "user", "content": heard.strip() or "[Stille]"})
+
+        with self.client.beta.messages.stream(
+            model=config.MODEL,
+            max_tokens=2000,
+            betas=[config.FALLBACK_BETA],
+            fallbacks="default",
+            output_config={"effort": config.CALL_EFFORT},
+            system=[{"type": "text", "text": self.system_prompt(), "cache_control": {"type": "ephemeral"}}],
+            tools=[END_CALL_TOOL],
+            messages=self.messages,
+        ) as stream:
+            for chunk in stream.text_stream:
+                if on_text:
+                    on_text(chunk)
+            final = stream.get_final_message()
+
+        self.messages.append({"role": "assistant", "content": final.content})
+
+        if final.stop_reason == "refusal":
+            return AgentTurn(
+                say="Entschuldigung, dabei kann ich leider nicht weiterhelfen. Auf Wiederhören!",
+                result=CallResult("other", "", "Gespräch wegen einer Ablehnung des Modells beendet."),
+            )
+
+        say = "".join(b.text for b in final.content if b.type == "text").strip()
+        result = None
+        for block in final.content:
+            if block.type == "tool_use" and block.name == "end_call":
+                result = CallResult(**block.input)
+        return AgentTurn(say=say, result=result)

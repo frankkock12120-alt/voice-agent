@@ -25,14 +25,19 @@ class CallBrief(BaseModel):
     clarification_question: Optional[str] = Field(
         description="Rückfrage an den Auftraggeber, falls etwas Wichtiges fehlt (z. B. unbekannter Kontakt)"
     )
+    call_type: Literal["appointment", "conversation"] = Field(
+        description="appointment = Termin vereinbaren; conversation = Gespräch mit Gesprächspunkten (z. B. Kundenkontakt)"
+    )
     contact_key: Optional[str]
-    contact_name: Optional[str]
+    contact_name: Optional[str] = Field(description="Firma oder Name der angerufenen Stelle")
+    person_name: Optional[str] = Field(description="Die Person, mit der gesprochen werden soll, falls bekannt")
     phone: Optional[str]
-    purpose: str = Field(description="Worum es geht, in einem Satz, z. B. 'Haarschnitt-Termin vereinbaren'")
-    service_details: str = Field(description="Details zur Leistung, Dauer, Wunsch-Mitarbeiter usw.")
-    preferred_slots: list[Slot] = Field(description="Wunschtermine in Reihenfolge der Priorität")
-    flexibility: str = Field(description="Was gilt, wenn keiner der Wunschtermine frei ist")
-    must_not: str = Field(description="Was die Assistentin nicht zusagen darf")
+    purpose: str = Field(description="Worum es geht, in einem Satz")
+    talking_points: list[str] = Field(description="Was im Gespräch angesprochen bzw. gefragt werden soll, in Reihenfolge")
+    service_details: str = Field(description="Details zur Leistung, Dauer, Wunsch-Mitarbeiter usw. (leer, wenn nicht relevant)")
+    preferred_slots: list[Slot] = Field(description="Wunschtermine in Reihenfolge der Priorität (leer, wenn kein Termin gesucht wird)")
+    flexibility: str = Field(description="Was gilt, wenn keiner der Wunschtermine frei ist (leer, wenn nicht relevant)")
+    must_not: str = Field(description="Was die Assistentin nicht sagen, zusagen oder herausgeben darf")
 
 
 PLANNER_SYSTEM = """Du planst Telefonanrufe für {owner}. {owner} sagt dir in Alltagssprache, \
@@ -46,10 +51,16 @@ folgenden Kalenderwoche (Woche beginnt Montag).
 - Wenn {owner} nur einen Tag nennt, leite 2-3 sinnvolle Alternativen ab (z. B. andere \
 Uhrzeiten am selben Tag, dann den Tag danach) und schreibe in 'flexibility', wie weit die \
 Assistentin abweichen darf. Erfinde keine harten Vorlieben.
-- Nimm Kontaktdaten nur aus dem Telefonbuch. Fehlt der Kontakt oder ist er mehrdeutig, setze \
-status auf needs_clarification und stelle eine kurze Rückfrage.
+- Soll ein Termin vereinbart werden, ist call_type "appointment". Geht es um ein Gespräch \
+(z. B. Kunden nach ihrem Befinden, Fragen oder Interesse fragen), ist call_type \
+"conversation"; dann bleiben preferred_slots leer und talking_points enthält die Punkte.
+- Nimm Kontaktdaten aus dem Telefonbuch oder aus dem Auftrag. Steht im Auftrag eine \
+Telefonnummer, ist das kein Grund für eine Rückfrage. Fehlt die Nummer ganz oder ist der \
+Kontakt mehrdeutig, setze status auf needs_clarification und stelle eine kurze Rückfrage.
 - 'must_not' enthält immer: keine Zahlungsdaten herausgeben, keine kostenpflichtigen \
-Zusatzleistungen zusagen, keine privaten Daten außer Name und Rückrufnummer.
+Zusatzleistungen zusagen, keine privaten Daten außer Name und Rückrufnummer. Bei Kunden- \
+oder Vertragsthemen zusätzlich: keine Beratung, keine Empfehlungen, keine Preise, keine \
+Vertragsabschlüsse; stattdessen Rückruf durch {owner} anbieten.
 
 Telefonbuch:
 {contacts}

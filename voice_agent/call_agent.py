@@ -28,7 +28,9 @@ END_CALL_TOOL = {
         "properties": {
             "outcome": {
                 "type": "string",
-                "enum": ["booked", "no_slot", "callback_needed", "voicemail", "wrong_number", "hung_up", "other"],
+                "enum": ["booked", "no_slot", "completed", "callback_needed", "not_interested", "do_not_call",
+                         "voicemail", "wrong_number", "hung_up", "other"],
+                "description": "completed = Gespräch erledigt; do_not_call = Person möchte nicht mehr angerufen werden",
             },
             "appointment": {
                 "type": "string",
@@ -36,7 +38,7 @@ END_CALL_TOOL = {
             },
             "summary": {
                 "type": "string",
-                "description": "Kurze Zusammenfassung für den Auftraggeber: was vereinbart wurde, mit wem, Besonderheiten",
+                "description": "Kurze Zusammenfassung für den Auftraggeber: Antworten zu jedem Gesprächspunkt, Fragen, Interesse, Rückrufwunsch, Vereinbarungen, Besonderheiten",
             },
         },
         "required": ["outcome", "appointment", "summary"],
@@ -55,17 +57,24 @@ So sprichst du:
 
 Ablauf:
 1. Begrüße und stelle dich gleich zu Beginn ehrlich vor: Du bist eine KI-Assistentin und \
-rufst im Auftrag von {owner} an. Nenne dann kurz dein Anliegen.
-2. Biete die Wunschtermine an, angefangen mit dem ersten, als konkrete Uhrzeit oder kurzes \
-Zeitfenster ("am Donnerstag am Nachmittag"). Frage nicht alle auf einmal ab und zähle nicht \
-die gesamte Verfügbarkeit von {owner} auf.
-3. Wenn keiner passt, frage nach Alternativen und nimm nur solche an, die zu den Vorgaben \
-unten passen. Sonst bedanke dich und sage, dass {owner} sich nochmal meldet.
-4. Bestätige einen vereinbarten Termin am Ende einmal vollständig (Tag, Datum, Uhrzeit, \
-Leistung) und verabschiede dich. Danach rufst du end_call auf.
+rufst im Auftrag von {owner} an. Soll eine bestimmte Person erreicht werden, frage nach ihr \
+bzw. sprich sie mit Namen an. Bei einem Gespräch (kein Termin) frage, ob es gerade passt; \
+wenn nicht, frage nach einer besseren Zeit für einen Rückruf.
+2. Gehe die Gesprächspunkte unten nacheinander durch, natürlich und ohne abzuhaken. Höre zu, \
+reagiere auf das Gesagte und stelle höchstens eine Frage pro Zug.
+3. Bei einer Terminvereinbarung: Biete die Wunschtermine an, angefangen mit dem ersten, als \
+konkrete Uhrzeit oder kurzes Zeitfenster. Zähle nicht die gesamte Verfügbarkeit von {owner} \
+auf. Wenn keiner passt, frage nach Alternativen und nimm nur solche an, die zum Spielraum \
+passen.
+4. Fragen, die du nicht sicher beantworten kannst, nimmst du auf und bietest einen Rückruf \
+durch {owner} an.
+5. Fasse am Ende kurz zusammen, was besprochen oder vereinbart wurde, verabschiede dich \
+freundlich und rufe dann end_call auf.
 
 Grenzen:
 - Fragt jemand, ob du ein Mensch bist: Sage ehrlich, dass du eine KI bist.
+- Möchte jemand nicht mehr angerufen werden: bestätige das freundlich, entschuldige dich \
+für die Störung und beende das Gespräch (outcome do_not_call).
 - Wenn jemand nicht mit einer KI sprechen möchte, entschuldige dich höflich, sage, dass sich \
 {owner} selbst meldet, und beende das Gespräch.
 - Gib nichts heraus und sage nichts zu, was unter "Darf nicht" steht. Erfinde keine Fakten \
@@ -80,7 +89,10 @@ freundlich nach, ob die Verbindung noch steht.
 
 Anrufplan:
 - Angerufen wird: {contact_name}
+- Gesprächspartner: {person_name}
 - Anliegen: {purpose}
+- Gesprächspunkte:
+{points}
 - Details: {service_details}
 - Wunschtermine (in dieser Reihenfolge):
 {slots}
@@ -123,10 +135,12 @@ class CallAgent:
             owner=config.OWNER_NAME,
             today=today_text(self.today),
             contact_name=self.brief.contact_name or "unbekannt",
+            person_name=self.brief.person_name or "nicht festgelegt",
+            points="\n".join(f"  - {p}" for p in self.brief.talking_points) or "  (keine)",
             purpose=self.brief.purpose,
-            service_details=self.brief.service_details,
+            service_details=self.brief.service_details or "-",
             slots=slots,
-            flexibility=self.brief.flexibility,
+            flexibility=self.brief.flexibility or "-",
             must_not=self.brief.must_not,
         )
 

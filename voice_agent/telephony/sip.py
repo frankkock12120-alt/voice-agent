@@ -60,6 +60,8 @@ def normalize_number(number: str) -> str:
     n = re.sub(r"[^\d+]", "", number)
     if n.startswith("00"):
         n = "+" + n[2:]
+    elif n.startswith("0"):
+        n = "+49" + n[1:]  # deutsche Nummer ohne Ländervorwahl
     return n
 
 

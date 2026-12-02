@@ -133,11 +133,17 @@ class Registrar:
         return f"{name}: Digest " + ", ".join(fields)
 
     def register(self, expires: int) -> tuple[int, str, str]:
-        resp = self._request(expires)
-        code, reason = _status(resp)
-        if code in (401, 407):
-            resp = self._request(expires, self._auth_header(resp, code))
+        auth = ""
+        for _ in range(4):
+            resp = self._request(expires, auth)
             code, reason = _status(resp)
+            if code in (401, 407) and not auth:
+                auth = self._auth_header(resp, code)
+            elif code == 423:  # Interval Too Brief: Server verlangt längere Anmeldedauer
+                expires = int(_header(resp, "Min-Expires") or 3600)
+                auth = ""  # neue Anfrage braucht eine frische Anmeldung
+            else:
+                break
         return code, reason, resp
 
 
@@ -161,7 +167,7 @@ def main() -> int:
     host, port = reg.server
     print(f"Melde {USER} bei {REGISTRAR} an (Server {host}:{port}, von {reg.ip}:{reg.port}) …")
     try:
-        code, reason, resp = reg.register(expires=60)
+        code, reason, resp = reg.register(expires=600)
     except socket.timeout:
         print("Keine Antwort. Läuft das Skript im Heimnetz? Blockiert eine Firewall UDP 5060?")
         return 1
